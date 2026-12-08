@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Tubería parcialmente llena</title>
+<meta name="claude:search" content="Dos métodos de solución: tabla de relaciones hidráulicas y proceso iterativo con ángulo theta, con número de Froude. Calculadora de hidráulica para tuberías circulares parcialmente llenas. Con diámetro, pendiente, rugosidad de Manning y caudal calcula caudal y velocidad a sección llena, interpola en la tabla de relaciones hidráulicas y entrega calado y velocidad reales. Similar a una hoja de cálculo de alcantarillado.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#f6f8fb;--card:#fff;--tx:#14202e;--mu:#5b6b7d;--ac:#0b6fa4;--bd:#dbe3ec;--ok:#0a7a4b;--er:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1720;--card:#17212d;--tx:#e8eef5;--mu:#93a4b6;--ac:#4cb3ea;--bd:#2a3948;--ok:#4cd39a;--er:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1720;--card:#17212d;--tx:#e8eef5;--mu:#93a4b6;--ac:#4cb3ea;--bd:#2a3948;--ok:#4cd39a;--er:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 2px}
+p.s{color:var(--mu);margin:0 0 14px;font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 10px;color:var(--ac)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:.8rem;color:var(--mu)}
+input{width:100%;font:inherit;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--bd);font-size:.92rem}
+.row:last-child{border:0}
+.row b{font-variant-numeric:tabular-nums;text-align:right}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.big div{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.big span{display:block;font-size:.75rem;color:var(--mu)}
+.big strong{font-size:1.4rem;color:var(--ok)}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--bd);padding:5px 7px;text-align:center}
+tr.hl td{background:color-mix(in srgb,var(--ac) 18%,transparent)}
+.err{color:var(--er);font-weight:600}
+svg{display:block;margin:0 auto;max-width:200px;width:100%}
+details summary{cursor:pointer;color:var(--ac);font-weight:600}
+.hold{max-height:260px;overflow:auto}
+.tabs{display:flex;gap:8px;margin-bottom:14px}.tabs button{flex:1;font:inherit;font-size:.9rem;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);cursor:pointer}.tabs button.on{background:var(--ac);color:var(--bg);border-color:var(--ac);font-weight:600}
+tr.fin td{background:color-mix(in srgb,var(--ok) 22%,transparent);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Tubería parcialmente llena</h1>
+<p class="s">Elige el método de solución. Resultados con tres decimales.</p>
+
+<div class="card">
+<h2>Datos</h2>
+<div class="g">
+<div><label for="D">Diámetro D (mm)</label><input id="D" type="number" inputmode="decimal" value="1100"></div>
+<div><label for="S">Pendiente S (%)</label><input id="S" type="number" inputmode="decimal" value="1"></div>
+<div><label for="n">Rugosidad n</label><input id="n" type="number" inputmode="decimal" step="0.001" value="0.018"></div>
+<div><label for="Q">Caudal Q (l/s)</label><input id="Q" type="number" inputmode="decimal" value="150"></div>
+</div>
+</div>
+
+<div class="tabs"><button id="bt" class="on" onclick="setMode('t')">Relaciones hidráulicas</button><button id="bi" onclick="setMode('i')">Proceso iterativo</button></div>
+<div id="out"></div>
+
+<div class="card">
+<details>
+<summary>Ver tabla de datos completa</summary>
+<div class="sc hold"><table id="tb"></table></div>
+</details>
+</div>
+</main>
+<script>
+// [A/A0, P/P0, R/R0, v/v0, Q/Q0] por cada d/D = 0.00, 0.01, ... 1.00
+var T=[
+[0,0,0,0,0],[.002,.064,.027,.089,0],[.005,.090,.053,.141,.001],[.009,.111,.079,.184,.002],[.013,.128,.105,.222,.003],
+[.019,.144,.130,.257,.005],[.024,.158,.155,.289,.007],[.031,.170,.181,.319,.010],[.037,.183,.205,.348,.013],[.045,.194,.230,.375,.017],
+[.052,.205,.254,.401,.021],[.060,.215,.278,.426,.025],[.068,.225,.302,.450,.031],[.076,.235,.325,.473,.036],[.085,.244,.349,.495,.042],
+[.094,.253,.372,.517,.049],[.103,.262,.394,.538,.056],[.113,.271,.417,.558,.063],[.122,.279,.439,.577,.071],[.132,.287,.461,.597,.079],
+[.142,.295,.482,.615,.088],[.153,.303,.504,.633,.097],[.163,.311,.525,.651,.106],[.174,.318,.546,.668,.116],[.185,.326,.566,.684,.126],
+[.196,.333,.587,.701,.137],[.207,.341,.607,.717,.148],[.218,.348,.626,.732,.159],[.229,.355,.646,.747,.171],[.241,.362,.665,.762,.183],
+[.252,.369,.684,.776,.196],[.264,.376,.702,.790,.209],[.276,.383,.721,.804,.222],[.288,.390,.739,.817,.235],[.300,.396,.757,.830,.249],
+[.312,.403,.774,.843,.263],[.324,.410,.791,.855,.277],[.336,.416,.808,.868,.292],[.349,.423,.825,.879,.307],[.361,.429,.841,.891,.322],
+[.374,.436,.857,.902,.337],[.386,.442,.873,.913,.353],[.399,.449,.888,.924,.368],[.411,.455,.903,.934,.384],[.424,.462,.918,.944,.400],
+[.436,.468,.932,.954,.417],[.449,.475,.947,.964,.433],[.462,.481,.960,.973,.450],[.475,.487,.974,.983,.466],[.487,.494,.987,.991,.483],
+[.500,.500,1,1,.500],[.513,.506,1.013,1.008,.517],[.525,.513,1.025,1.016,.534],[.538,.519,1.037,1.024,.551],[.551,.525,1.048,1.032,.568],
+[.564,.532,1.060,1.039,.586],[.576,.538,1.070,1.046,.603],[.589,.545,1.081,1.053,.620],[.601,.551,1.091,1.060,.637],[.614,.558,1.101,1.066,.655],
+[.626,.564,1.111,1.072,.672],[.639,.571,1.120,1.078,.689],[.651,.577,1.128,1.084,.706],[.664,.584,1.137,1.089,.723],[.676,.590,1.145,1.094,.740],
+[.688,.597,1.153,1.099,.756],[.700,.604,1.160,1.104,.773],[.712,.610,1.167,1.108,.789],[.724,.617,1.173,1.112,.806],[.736,.624,1.179,1.116,.821],
+[.748,.631,1.185,1.120,.837],[.759,.638,1.190,1.123,.853],[.771,.645,1.195,1.126,.868],[.782,.652,1.199,1.129,.883],[.793,.659,1.203,1.131,.898],
+[.804,.667,1.207,1.133,.912],[.815,.674,1.210,1.135,.926],[.826,.682,1.212,1.137,.939],[.837,.689,1.214,1.138,.953],[.847,.697,1.216,1.139,.965],
+[.858,.705,1.217,1.140,.977],[.868,.713,1.217,1.140,.989],[.878,.721,1.217,1.140,1],[.887,.729,1.216,1.139,1.011],[.897,.738,1.215,1.139,1.021],
+[.906,.747,1.213,1.137,1.030],[.915,.756,1.210,1.136,1.039],[.924,.765,1.207,1.134,1.047],[.932,.775,1.203,1.131,1.054],[.940,.785,1.198,1.128,1.060],
+[.948,.795,1.192,1.124,1.066],[.955,.806,1.185,1.120,1.070],[.963,.817,1.177,1.115,1.073],[.969,.830,1.168,1.109,1.075],[.976,.842,1.158,1.103,1.076],
+[.981,.856,1.146,1.095,1.075],[.987,.872,1.132,1.086,1.071],[.991,.889,1.115,1.075,1.066],[.995,.910,1.094,1.062,1.057],[.998,.936,1.066,1.044,1.042],
+[1,1,1,1,1]];
+var QMAXI=94; // Q/Q0 crece hasta d/D = 0.94 (1.076)
+function f(x,d){return isNaN(x)?"–":x.toFixed(3)}
+function pipe(r){
+  var R=60,cx=80,cy=80,h=Math.max(0,Math.min(1,r))*2*R,yl=cy+R-h,w="";
+  if(r>0){var dy=yl-cy,hw=Math.sqrt(Math.max(0,R*R-dy*dy));
+    var big=h>R?1:0;
+    w='<path d="M'+(cx-hw)+' '+yl+' A'+R+' '+R+' 0 '+big+' 0 '+(cx+hw)+' '+yl+' Z" fill="var(--ac)" opacity=".55"/>';}
+  return '<svg viewBox="0 0 160 160" role="img" aria-label="Sección de la tubería con el nivel de agua">'+w+
+  '<circle cx="'+cx+'" cy="'+cy+'" r="'+R+'" fill="none" stroke="var(--tx)" stroke-width="3"/></svg>';
+}
+var mode="t";
+function setMode(m){mode=m;document.getElementById("bt").classList.toggle("on",m=="t");document.getElementById("bi").classList.toggle("on",m=="i");calc()}
+function calc(){if(mode=="t")calcTable();else calcIter()}
+function geo(y,D,n,S){var r=D/2,th=2*Math.acos(1-y/r),A=.5*r*r*(th-Math.sin(th)),P=r*th,Rh=A/P,v=Math.pow(Rh,2/3)*Math.sqrt(S)/n;return{th:th,A:A,P:P,Rh:Rh,v:v,q:v*A}}
+function fr(V,y,D){var r=D/2,th=2*Math.acos(1-y/r),A=.5*r*r*(th-Math.sin(th)),T=Math.sin(th/2)*D;return V/Math.sqrt(9.81*A/T)}
+function froudeRow(V,y,D){var F=fr(V,y,D);return '<div class="row"><span>Froude (T = sen(θ/2)·D)</span><b>'+f(F,3)+' · '+(F<1?'subcrítico':F>1?'supercrítico':'crítico')+'</b></div>'}
+function calcIter(){
+  var D=+document.getElementById("D").value/1000,S=+document.getElementById("S").value/100,
+      n=+document.getElementById("n").value,Q=+document.getElementById("Q").value/1000,o=document.getElementById("out");
+  if(!(D>0&&S>0&&n>0&&Q>0)){o.innerHTML='<div class="card err">Ingresa valores positivos.</div>';return}
+  var hiY=0.938*D,qmax=geo(hiY,D,n,S).q;
+  var h='<div class="card"><h2>Fórmulas</h2><div class="row"><span>θ = 2·acos(1 − y/r)</span><b>r = '+f(D/2,3)+' m</b></div>'+
+   '<div class="row"><span>A = 0.5·r²·(θ − senθ)</span><span></span></div><div class="row"><span>P = r·θ ; Rh = A/P</span><span></span></div>'+
+   '<div class="row"><span>v = (1/n)·Rh<sup>2/3</sup>·S<sup>1/2</sup> ; q = v·A</span><span></span></div></div>';
+  if(Q>qmax){o.innerHTML=h+'<div class="card err">Q = '+f(Q,3)+' m³/s supera el caudal máximo a flujo libre ('+f(qmax,3)+' m³/s). Aumenta D o la pendiente.</div>';return}
+  var lo=0,hi=hiY,rows=[],g,y,k;
+  for(k=1;k<=60;k++){y=(lo+hi)/2;g=geo(y,D,n,S);rows.push([k,y,g,g.q-Q]);
+    if(Math.abs(g.q-Q)/Q<0.0005)break; if(g.q<Q)lo=y;else hi=y}
+  var s='<div class="sc"><table><tr><th>#</th><th>y (m)</th><th>θ (rad)</th><th>A (m²)</th><th>P (m)</th><th>Rh (m)</th><th>v (m/s)</th><th>q (m³/s)</th><th>q−Q</th></tr>';
+  rows.forEach(function(r,i){var G=r[2];s+='<tr'+(i==rows.length-1?' class="fin"':'')+'><td>'+r[0]+'</td><td>'+f(r[1])+'</td><td>'+f(G.th)+'</td><td>'+f(G.A)+'</td><td>'+f(G.P)+'</td><td>'+f(G.Rh)+'</td><td>'+f(G.v)+'</td><td>'+f(G.q)+'</td><td>'+f(r[3])+'</td></tr>'});
+  s+='</table></div>';
+  h+='<div class="card"><h2>Iteraciones (bisección sobre y)</h2><p class="s">Se ajusta y hasta que q ≈ Q (error relativo &lt; 0.05 %).</p>'+s+'</div>';
+  h+='<div class="card"><h2>Resultados</h2><div class="big"><div><span>Velocidad v</span><strong>'+f(g.v)+' m/s</strong></div><div><span>Calado y</span><strong>'+f(y)+' m</strong></div></div>'+
+   '<div class="row"><span>Llenado d/D</span><b>'+f(y/D*100,1)+' %</b></div>'+
+   '<div class="row"><span>Iteraciones</span><b>'+rows.length+'</b></div>'+froudeRow(g.v,y,D)+pipe(y/D)+'</div>';
+  o.innerHTML=h;
+}
+function calcTable(){
+  var D=+document.getElementById("D").value/1000,S=+document.getElementById("S").value/100,
+      n=+document.getElementById("n").value,Q=+document.getElementById("Q").value/1000,o=document.getElementById("out");
+  if(!(D>0&&S>0&&n>0&&Q>=0)){o.innerHTML='<div class="card err">Ingresa valores positivos.</div>';return}
+  var A0=0.25*Math.PI*D*D,Rh=D/4,Q0=A0/n*Math.pow(Rh,2/3)*Math.sqrt(S),V0=Q0/A0,r=Q/Q0;
+  var h='<div class="card"><h2>1–2. Sección llena</h2>'+
+   '<div class="row"><span>A₀ = 0.25·π·D²</span><b>'+f(A0,4)+' m²</b></div>'+
+   '<div class="row"><span>Rh₀ = D/4</span><b>'+f(Rh,4)+' m</b></div>'+
+   '<div class="row"><span>Q₀ = (A₀/n)·Rh₀<sup>2/3</sup>·S<sup>1/2</sup></span><b>'+f(Q0,3)+' m³/s</b></div>'+
+   '<div class="row"><span>V₀ = Q₀/A₀</span><b>'+f(V0,3)+' m/s</b></div></div>';
+  h+='<div class="card"><h2>3. Relación hidráulica</h2><div class="row"><span>Q/Q₀</span><b>'+f(r,4)+'</b></div></div>';
+  if(r>T[QMAXI][4]){
+    h+='<div class="card err">Q/Q₀ = '+f(r,3)+' supera el máximo de la tabla (1.076). El caudal excede lo que la tubería puede llevar a flujo libre: aumenta D o la pendiente.</div>';
+    o.innerHTML=h;return;
+  }
+  var i=0;while(i<QMAXI&&T[i+1][4]<r)i++;
+  if(i>=QMAXI)i=QMAXI-1;
+  var rows=[i,i+1,i+2>QMAXI?i+1:i+2]; rows=[Math.max(0,i-0),i+1]; 
+  var x1=T[i][4],x2=T[i+1][4],t=x2===x1?0:(r-x1)/(x2-x1);
+  var dD=i/100+t/100,vv=T[i][3]+t*(T[i+1][3]-T[i][3]);
+  var V=V0*vv,y=dD*D;
+  h+='<div class="card"><h2>4. Interpolación</h2><div class="sc"><table><tr><th></th><th>Q/Q₀</th><th>v/v₀</th><th>d/D</th></tr>'+
+   '<tr><td>1</td><td>'+f(x1,3)+'</td><td>'+f(T[i][3],3)+'</td><td>'+f(i/100,2)+'</td></tr>'+
+   '<tr class="hl"><td>buscado</td><td>'+f(r,3)+'</td><td>'+f(vv,3)+'</td><td>'+f(dD,4)+'</td></tr>'+
+   '<tr><td>2</td><td>'+f(x2,3)+'</td><td>'+f(T[i+1][3],3)+'</td><td>'+f((i+1)/100,2)+'</td></tr></table></div></div>';
+  h+='<div class="card"><h2>5. Resultados</h2><div class="big"><div><span>Velocidad v</span><strong>'+f(V,3)+' m/s</strong></div>'+
+   '<div><span>Calado y</span><strong>'+f(y,4)+' m</strong></div></div>'+
+   '<div class="row"><span>v = V₀·(v/v₀)</span><b>'+f(V0,3)+' × '+f(vv,3)+'</b></div>'+
+   '<div class="row"><span>y = D·(d/D)</span><b>'+f(D,3)+' × '+f(dD,4)+'</b></div>'+
+   '<div class="row"><span>Llenado d/D</span><b>'+f(dD*100,1)+' %</b></div>'+froudeRow(V,y,D)+pipe(dD)+'</div>';
+  o.innerHTML=h;
+  var rowsH=document.querySelectorAll("#tb tr.sel");rowsH.forEach(function(e){e.classList.remove("sel","hl")});
+  var a=document.getElementById("r"+i),b=document.getElementById("r"+(i+1));
+  if(a)a.classList.add("sel","hl");if(b)b.classList.add("sel","hl");
+}
+(function(){
+  var s="<tr><th>d/D</th><th>A/A₀</th><th>P/P₀</th><th>R/R₀</th><th>v/v₀</th><th>Q/Q₀</th></tr>";
+  T.forEach(function(r,i){s+='<tr id="r'+i+'"><td>'+(i/100).toFixed(2)+'</td><td>'+r[0].toFixed(3)+'</td><td>'+r[1].toFixed(3)+'</td><td>'+r[2].toFixed(3)+'</td><td>'+r[3].toFixed(3)+'</td><td>'+r[4].toFixed(3)+'</td></tr>'});
+  document.getElementById("tb").innerHTML=s;
+  ["D","S","n","Q"].forEach(function(id){document.getElementById(id).addEventListener("input",calc)});
+  calc();
+})();
+</script>
+</body>
+</html>
